@@ -1,0 +1,11 @@
+// Najpierw sieć dla strony (świeża wersja), najpierw pamięć dla plików z hashem i grafik.
+const C = 'merge-kingdom-mxz7llmz';
+const PRE = ["./","./index.html","./manifest.webmanifest","./art/a1.webp","./art/a2.webp","./art/a3.webp","./art/a4.webp","./art/a5.webp","./art/a6.webp","./art/a7.webp","./art/a8.webp","./art/d1.webp","./art/d10.webp","./art/d11.webp","./art/d12.webp","./art/d2.webp","./art/d3.webp","./art/d4.webp","./art/d5.webp","./art/d6.webp","./art/d7.webp","./art/d8.webp","./art/d9.webp","./art/g1.webp","./art/g2.webp","./art/g3.webp","./art/g4.webp","./art/g5.webp","./art/g6.webp","./art/g6b.webp","./art/g6s.webp","./art/g7.webp","./art/g8.webp","./art/gen-a.webp","./art/gen-g.webp","./art/gen-n.webp","./art/gen-o.webp","./art/i-bag.webp","./art/i-book.webp","./art/i-chest.webp","./art/i-cloud.webp","./art/i-crystal.webp","./art/i-gear.webp","./art/i-gold.webp","./art/i-kingdom.webp","./art/i-quest.webp","./art/i-star.webp","./art/i-stone.webp","./art/i-wood.webp","./art/mapa.webp","./art/n1.webp","./art/n2.webp","./art/n3.webp","./art/n4.webp","./art/n5.webp","./art/n6.webp","./art/n7.webp","./art/n8.webp","./art/o1.webp","./art/o2.webp","./art/o3.webp","./art/o4.webp","./art/o5.webp","./art/o6.webp","./art/o7.webp","./art/o8.webp","./art/tlo.webp","./assets/baloo-2-devanagari-wght-normal-B4j4n2PV.woff2","./assets/baloo-2-latin-ext-wght-normal-Dz43yst_.woff2","./assets/baloo-2-latin-wght-normal-B_TVFhwJ.woff2","./assets/baloo-2-vietnamese-wght-normal-C4ZonJY6.woff2","./assets/index-B7sOD7cN.js","./assets/index-GTeK7dMY.css","./icons/icon-192.png","./icons/icon-512.png"];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(PRE)).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('merge-kingdom-') && n !== C).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).catch(() => caches.match('./index.html'))); return; }
+  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || fetch(e.request)));
+});
