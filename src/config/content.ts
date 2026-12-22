@@ -87,17 +87,18 @@ export const lvlOf = (id: ItemId) => +id.slice(1);
 export const nextOf = (id: ItemId): ItemId | null => (catOf(id) !== 'd' && lvlOf(id) < MAX_LVL ? `${id[0]}${lvlOf(id) + 1}` : null);
 
 // ---------- Tereny (współrzędne w pikselach mapy 1344 x 1792) ----------
-export interface RegionDef { id: string; name: string; desc: string; lvl: number; cost: Cost; poly: [number, number][]; c: [number, number]; r: [number, number]; xp: number }
+export type BonusKey = 'wood' | 'stone' | 'mergeGold' | 'order' | 'income' | 'decor';
+export interface RegionDef { id: string; name: string; desc: string; lvl: number; cost: Cost; poly: [number, number][]; c: [number, number]; r: [number, number]; xp: number; bonus?: { k: BonusKey; v: number; text: string } }
 const oval = (x: number, y: number, rx: number, ry: number): [number, number][] =>
   Array.from({ length: 14 }, (_, i) => { const t = (i / 14) * Math.PI * 2; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; });
 export const REGIONS: RegionDef[] = [
   { id: 'polana', name: 'Polana', desc: 'Tu wszystko się zaczyna.', lvl: 1, cost: {}, poly: oval(700, 1590, 245, 118), c: [700, 1590], r: [270, 140], xp: 0 },
-  { id: 'las', name: 'Leśna dolina', desc: 'Mchy, sosny i cisza.', lvl: 2, cost: { gold: 40, wood: 8 }, poly: oval(325, 1160, 200, 105), c: [325, 1160], r: [270, 170], xp: 40 },
-  { id: 'jezioro', name: 'Jezioro', desc: 'Półwysep z piaszczystym brzegiem.', lvl: 4, cost: { gold: 180, wood: 45 }, poly: [[945, 1055], [1035, 1045], [1085, 1115], [1235, 1165], [1240, 1225], [1150, 1275], [1070, 1325], [965, 1295], [945, 1225], [985, 1150]], c: [1085, 1190], r: [240, 200], xp: 80 },
-  { id: 'wzgorza', name: 'Złote wzgórza', desc: 'Tarasy pełne słońca.', lvl: 6, cost: { gold: 550, wood: 120, stone: 40 }, poly: oval(320, 612, 190, 98), c: [320, 620], r: [290, 160], xp: 140 },
-  { id: 'kwiaty', name: 'Dolina kwiatów', desc: 'Lawenda aż po horyzont.', lvl: 8, cost: { gold: 1400, wood: 190, stone: 140 }, poly: oval(1065, 692, 195, 88), c: [1060, 690], r: [280, 170], xp: 220 },
-  { id: 'gory', name: 'Góry', desc: 'Płaskowyż nad wodospadem.', lvl: 10, cost: { gold: 3000, wood: 300, stone: 300 }, poly: oval(300, 212, 185, 62), c: [290, 210], r: [280, 150], xp: 320 },
-  { id: 'zamek', name: 'Królewskie wzgórze', desc: 'Miejsce czekające na pałac.', lvl: 12, cost: { gold: 6000, wood: 520, stone: 600, crystal: 10 }, poly: oval(950, 158, 265, 105), c: [945, 160], r: [360, 180], xp: 500 },
+  { id: 'las', name: 'Leśna dolina', desc: 'Mchy, sosny i cisza.', lvl: 2, cost: { gold: 40, wood: 8 }, poly: oval(325, 1160, 200, 105), c: [325, 1160], r: [270, 170], xp: 40, bonus: { k: 'wood', v: 0.5, text: '+50% drewna z połączeń' } },
+  { id: 'jezioro', name: 'Jezioro', desc: 'Półwysep z piaszczystym brzegiem.', lvl: 4, cost: { gold: 180, wood: 45 }, poly: [[945, 1055], [1035, 1045], [1085, 1115], [1235, 1165], [1240, 1225], [1150, 1275], [1070, 1325], [965, 1295], [945, 1225], [985, 1150]], c: [1085, 1190], r: [240, 200], xp: 80, bonus: { k: 'order', v: 0.25, text: '+25% złota za zamówienia' } },
+  { id: 'wzgorza', name: 'Złote wzgórza', desc: 'Tarasy pełne słońca.', lvl: 6, cost: { gold: 550, wood: 120, stone: 40 }, poly: oval(320, 612, 190, 98), c: [320, 620], r: [290, 160], xp: 140, bonus: { k: 'mergeGold', v: 0.5, text: '+50% złota z połączeń' } },
+  { id: 'kwiaty', name: 'Dolina kwiatów', desc: 'Lawenda aż po horyzont.', lvl: 8, cost: { gold: 1400, wood: 190, stone: 140 }, poly: oval(1065, 692, 195, 88), c: [1060, 690], r: [280, 170], xp: 220, bonus: { k: 'decor', v: 3, text: 'Dekoracje zarabiają 4 razy więcej' } },
+  { id: 'gory', name: 'Góry', desc: 'Płaskowyż nad wodospadem.', lvl: 10, cost: { gold: 3000, wood: 300, stone: 300 }, poly: oval(300, 212, 185, 62), c: [290, 210], r: [280, 150], xp: 320, bonus: { k: 'stone', v: 0.5, text: '+50% kamienia z połączeń' } },
+  { id: 'zamek', name: 'Królewskie wzgórze', desc: 'Miejsce czekające na pałac.', lvl: 12, cost: { gold: 6000, wood: 520, stone: 600, crystal: 10 }, poly: oval(950, 158, 265, 105), c: [945, 160], r: [360, 180], xp: 500, bonus: { k: 'income', v: 0.5, text: '+50% dochodu całego królestwa' } },
 ];
 
 // ---------- Balans ----------
@@ -124,6 +125,24 @@ export const BAG = { start: 4, max: 12, step: 2, cost: (n: number) => Math.round
 export const XP_DISCOVER = [0, 5, 10, 18, 35, 70, 140, 280, 600];
 export const XP_PLACE = [0, 0, 0, 6, 14, 32, 70, 150, 320];
 export const xpFor = (lvl: number) => Math.round(30 + 16 * lvl + 5 * lvl * lvl);
+
+// ---------- Stałe ulepszenia królestwa: tu idzie nadwyżka złota ----------
+export type UpId = 'market' | 'craft' | 'roads' | 'vault' | 'store' | 'fair';
+export interface UpDef { id: UpId; name: string; img: string; max: number; base: number; per: number; text: (n: number) => string }
+export const UPS: UpDef[] = [
+  { id: 'market', name: 'Targ', img: 'g8', max: 6, base: 200, per: 0.15, text: (n) => `Zamówienia płacą ${n * 15}% więcej` },
+  { id: 'craft', name: 'Warsztaty', img: 'a2', max: 6, base: 260, per: 0.2, text: (n) => `Połączenia dają ${n * 20}% więcej surowców i złota` },
+  { id: 'roads', name: 'Drogi', img: 'gen-o', max: 6, base: 300, per: 0.2, text: (n) => `Królestwo zarabia ${n * 20}% więcej` },
+  { id: 'vault', name: 'Skarbiec', img: 'i-chest', max: 4, base: 240, per: 2, text: (n) => `Zbiera złoto przez ${INCOME_CAP_H + n * 2} godzin` },
+  { id: 'store', name: 'Spichlerze', img: 'g5', max: 5, base: 280, per: 4, text: (n) => `Każdy generator mieści ${n * 4} ładunków więcej` },
+  { id: 'fair', name: 'Festyn', img: 'd1', max: 5, base: 450, per: 0.04, text: (n) => `${n * 4}% szans na podwójny wynik połączenia` },
+];
+export const upCost = (u: UpDef, n: number): Cost => ({ gold: Math.round((u.base * Math.pow(2.5, n)) / 10) * 10, ...(n === u.max - 1 ? { crystal: 4 } : {}) });
+/** Różdżka: za kryształy podnosi jeden obiekt o poziom, bez trójki. */
+export const WAND = [0, 1, 1, 2, 3, 6, 14, 30];
+/** Mieszkańcy, których sprowadza dom danego poziomu. */
+export const PEOPLE = [0, 1, 2, 3, 5, 8, 14, 24, 40];
+
 export const UNDO_MS = 10_000;
 
 // ---------- Zadania główne: liczą się od początku gry, więc nic się nie marnuje ----------

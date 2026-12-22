@@ -27,6 +27,7 @@ export async function write(s: Save) {
   await new Promise<void>((ok) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(copy, KEY); t.oncomplete = () => ok(); t.onerror = t.onabort = () => { writeSync(s); ok(); }; });
 }
 export function writeSync(s: Save) { s.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(s)); } catch { /* brak miejsca */ } }
+export function keepBroken(raw: unknown) { try { localStorage.setItem(`${LS}.nieczytelny`, JSON.stringify(raw)); } catch { /* */ } }
 export async function wipe() {
   try { localStorage.removeItem(LS); } catch { /* */ }
   const db = await open();

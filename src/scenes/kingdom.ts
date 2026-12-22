@@ -3,6 +3,7 @@ import * as C from '../config/content';
 import { mapSize, type Game } from '../sim/game';
 import { sfx } from '../audio';
 import type { Host } from '../host';
+import { Life } from './life';
 
 const W = 1344, H = 1792;
 export interface Edit { id: string; uid: number; tray: number; x: number; y: number }
@@ -11,7 +12,7 @@ export class KingdomScene extends Phaser.Scene {
   private g!: Game; private host!: Host;
   private spr = new Map<number, Phaser.GameObjects.Image>(); private fog = new Map<string, Phaser.GameObjects.Container>();
   edit: Edit | null = null; private ghost: Phaser.GameObjects.Image | null = null; private spot!: Phaser.GameObjects.Graphics; private area!: Phaser.GameObjects.Graphics;
-  private zMin = 0.5; private dpr = 1; private pinch = 0; private p0: { x: number; y: number; sx: number; sy: number; moved: boolean; grab: boolean } | null = null; private vx = 0; private vy = 0; private first = true;
+  private zMin = 0.5; private dpr = 1; private pinch = 0; private p0: { x: number; y: number; sx: number; sy: number; moved: boolean; grab: boolean } | null = null; private vx = 0; private vy = 0; private first = true; private life!: Life;
   constructor() { super('kingdom'); }
 
   create() {
@@ -23,7 +24,7 @@ export class KingdomScene extends Phaser.Scene {
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _x: number, dy: number) => this.zoomAt(p.x, p.y, this.cameras.main.zoom * (dy > 0 ? 0.9 : 1.11)));
     const re = () => this.layout(); this.scale.on('resize', re); this.events.once('shutdown', () => this.scale.off('resize', re));
     this.events.on('wake', () => { this.layout(); this.sync(); }); this.events.on('sleep', () => this.stopEdit());
-    this.ambient(); this.layout(); this.sync();
+    this.ambient(); this.life = new Life(this, this.g, this.spr); this.layout(); this.sync();
   }
   layout() {
     const r = this.host.slot('map'); if (!r || r.width < 10) return; this.dpr = this.host.dpr; const c = this.cameras.main, d = this.dpr;
@@ -45,7 +46,7 @@ export class KingdomScene extends Phaser.Scene {
     for (const r of C.REGIONS) {
       const f = this.fog.get(r.id), t = f?.getByName('tag') as Phaser.GameObjects.Container | null; if (!t) continue;
       const w = ((t.getData('w') as number) / 2 + 10) * k, x = Phaser.Math.Clamp(0, v.x + w - r.c[0], v.right - w - r.c[0]);
-      t.y = Phaser.Math.Clamp(v.y + 158 * k - r.c[1], 0, r.r[1]); t.setVisible(r.c[1] + t.y > v.y + 150 * k);
+      t.y = Phaser.Math.Clamp(v.y + 208 * k - r.c[1], 0, r.r[1]); t.setVisible(r.c[1] + t.y > v.y + 200 * k);
       t.x = Phaser.Math.Clamp(x, -r.r[0] * 0.7, r.r[0] * 0.7);
     }
   }
@@ -53,10 +54,11 @@ export class KingdomScene extends Phaser.Scene {
     const live = new Set<number>();
     for (const p of this.g.s.placed) {
       live.add(p.uid); let sp = this.spr.get(p.uid);
-      if (!sp) { sp = this.add.image(p.x, p.y, p.id).setOrigin(0.5, 0.86); this.spr.set(p.uid, sp); }
+      if (!sp) { sp = this.add.image(p.x, p.y, p.id === 'g6' ? 'g6b' : p.id).setOrigin(0.5, 0.86); this.spr.set(p.uid, sp); }
       if (this.edit?.uid === p.uid) continue;
       sp.setPosition(p.x, p.y).setDepth(10 + p.y).setFlipX(!!p.flip).setVisible(true); if (!this.tweens.isTweening(sp)) sp.setScale(mapSize(p.id) / 288);
     }
+    this.life.sync();
     for (const [u, sp] of this.spr) if (!live.has(u)) { sp.destroy(); this.spr.delete(u); }
     for (const r of C.REGIONS) {
       const own = this.g.s.regions.includes(r.id), f = this.fog.get(r.id);
@@ -144,8 +146,9 @@ export class KingdomScene extends Phaser.Scene {
     const a = this.cameras.main.getWorldPoint(p.x, p.y);
     if (this.edit) { if (this.edit.uid === -1) { this.edit.x = a.x; this.edit.y = a.y; this.drawSpot(); this.host.onEdit(this.edit, this.ok()); } else this.confirmOrBack(); return; }
     const fog = C.REGIONS.find((r) => this.fog.has(r.id) && Math.hypot((a.x - r.c[0]) / r.r[0], (a.y - r.c[1]) / r.r[1]) < 1); if (fog) { sfx('click'); this.host.onRegion(fog.id); return; }
+    if (this.life.tap(a.x, a.y)) return;
     const hit = [...this.g.s.placed].sort((q, w) => w.y - q.y).find((q) => { const s = mapSize(q.id); return Math.abs(a.x - q.x) < s * 0.42 && a.y < q.y + s * 0.12 && a.y > q.y - s * 0.78; }); if (hit) this.startPlaced(hit.uid);
   }
   private confirmOrBack() { if (this.ok()) this.confirm(); else this.stopEdit(); }
-  override update(_: number, dt: number) { this.keepTags(); if (this.p0 || (Math.abs(this.vx) < 0.05 && Math.abs(this.vy) < 0.05)) return; const c = this.cameras.main, k = Math.pow(0.004, dt / 1000); c.scrollX -= this.vx * dt * 0.05; c.scrollY -= this.vy * dt * 0.05; this.vx *= k; this.vy *= k; }
+  override update(_: number, dt: number) { this.keepTags(); this.life.update(dt); if (this.p0 || (Math.abs(this.vx) < 0.05 && Math.abs(this.vy) < 0.05)) return; const c = this.cameras.main, k = Math.pow(0.004, dt / 1000); c.scrollX -= this.vx * dt * 0.05; c.scrollY -= this.vy * dt * 0.05; this.vx *= k; this.vy *= k; }
 }

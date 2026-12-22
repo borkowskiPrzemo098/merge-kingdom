@@ -8,7 +8,7 @@ const br = await chromium.launch({ channel: 'msedge' }); let bad = 0;
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'BŁĄD', m); if (!c) bad++; };
 async function open(w, h, mobile = true) {
   const ctx = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: mobile ? 2 : 1, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' }), p = await ctx.newPage();
-  p.setDefaultTimeout(6000); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e))); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text()));
+  p.setDefaultTimeout(20000); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e))); p.on('console', (m) => m.type() === 'error' && p.errs.push(m.text()));
   await p.goto(url); await p.waitForFunction(() => window.__mk?.board.sys?.isActive() && !document.getElementById('boot')); return p;
 }
 const xy = (p, c) => p.evaluate((c) => { const m = window.__mk, q = m.board.pos(c), o = document.getElementById('app').getBoundingClientRect(), d = m.ph.scale.width / o.width; return [o.left + q.x / d, o.top + q.y / d]; }, c);

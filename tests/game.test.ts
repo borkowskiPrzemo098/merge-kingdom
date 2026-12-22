@@ -62,6 +62,25 @@ describe('królestwo', () => {
   });
 });
 
+describe('wersja 0.2', () => {
+  it('teren daje premię, a ulepszenie nie działa wstecz', () => {
+    const { g, t } = mk(); g.s.regions.push('las'); g.move(16, 17); expect(g.s.res.wood).toBe(3);
+    t.now += 3600_000; const a = g.income(); g.s.res.gold = 1e6; g.buyUp('roads'); expect(g.income()).toBe(a); expect(g.incomeH()).toBe(7);
+  });
+  it('różdżka podnosi jeden obiekt i pobiera kryształy', () => {
+    const { g } = mk(); expect(g.wand(16)).toBeNull(); g.s.res.crystal = 1; expect(g.wand(16)).toBe('n2'); expect(g.s.res.crystal).toBe(0); expect(g.canUndo()).toBe(false);
+  });
+  it('festyn dokłada drugi obiekt tylko na wolne pole', () => {
+    const { g } = mk(); g.s.ups.fair = 5; g.rnd = () => 0; g.move(16, 17); expect(g.s.board.filter((x) => x === 'n2')).toHaveLength(2);
+  });
+  it('obiekt wraca z królestwa na planszę, dekoracja nie', () => {
+    const { g } = mk(); g.s.tray = ['o3', 'd1']; const c = g.trayToBoard(0); expect(g.s.board[c]).toBe('o3'); expect(g.trayToBoard(0)).toBe(-1); expect(g.s.tray).toEqual(['d1']);
+  });
+  it('zapis z wersji 0.1 wczytuje się bez strat', () => {
+    const { g, t } = mk(); g.move(16, 17); const old = JSON.parse(JSON.stringify(g.s)); delete old.ups; const s = loadSave(old, t.now)!; expect(s.ups).toEqual({}); expect(s.board).toEqual(g.s.board); new Game(s, () => t.now).incomeH();
+  });
+});
+
 describe('zapis', () => {
   it('przechodzi w obie strony i odrzuca śmieci', () => {
     const { g, t } = mk(); g.move(16, 17); const s = loadSave(JSON.parse(JSON.stringify(g.s)), t.now)!; expect(s).toEqual(g.s);
@@ -89,6 +108,7 @@ function play(seed: number, minutes: number) {
     const dk = C.DECOR.find((x) => !g.s.disc[x.id]); if (dk && g.s.res.gold > dk.price + (saving?.cost.gold ?? 0) && g.buyDecor(dk.id)) continue;
     if (!saving) { const c = C.CAT_ORDER.find((k) => g.genCost(k) && g.upGen(k)); if (c) continue; if ((g.cornerCost() ?? 1e9) < g.s.res.gold && g.openCorner()) continue;
       const d = C.DECOR.find((x) => !g.s.disc[x.id]); if (d && g.buyDecor(d.id)) continue; }
+    const u = C.UPS.filter((x) => g.up(x.id) < x.max).sort((a, b) => C.upCost(a, g.up(a.id)).gold! - C.upCost(b, g.up(b.id)).gold!).find((x) => C.upCost(x, g.up(x.id)).gold! + (saving?.cost.gold ?? 0) * 0.5 < g.s.res.gold && (C.upCost(x, g.up(x.id)).crystal ?? 0) <= g.s.res.crystal); if (u && g.buyUp(u.id)) continue;
     if (g.free().length <= 3) { // porządki: najwyższy budynek do królestwa, najtańszy na sprzedaż
       const s = g.s.board.flatMap((x, i) => (x ? [{ i, l: C.lvlOf(x), n: g.same(i).length }] : []));
       const hi = s.filter((x) => x.l >= 3 && x.n === 0).sort((a, b) => a.l - b.l)[0];
@@ -108,7 +128,7 @@ describe('balans (bot)', () => {
   });
   it('daje szybki start i nie zapycha planszy', () => {
     const r = play(7, 120);
-    console.log(r.log.join('\n'), '\n', { full: r.full / r.moves, czeka: r.stuck / r.moves, odkryte: Object.keys(r.g.s.disc).length, zadania: r.g.s.questsDone.length, res: r.g.s.res, przerwa: r.gap, top: Object.keys(r.g.s.disc).filter((x) => x[0] !== 'd').sort().join(' ') });
+    console.log(r.log.join('\n'), '\n', { full: r.full / r.moves, czeka: r.stuck / r.moves, odkryte: Object.keys(r.g.s.disc).length, ulepszenia: r.g.s.ups, zadania: r.g.s.questsDone.length, res: r.g.s.res, przerwa: r.gap, top: Object.keys(r.g.s.disc).filter((x) => x[0] !== 'd').sort().join(' ') });
     const a = play(3, 6);
     expect(a.g.s.lvl).toBeGreaterThanOrEqual(3); expect(r.gap).toBeLessThan(35); expect(a.g.s.regions).toContain('las');
     expect(r.full / r.moves).toBeLessThan(0.05); expect(r.stuck / r.moves).toBeLessThan(0.35);

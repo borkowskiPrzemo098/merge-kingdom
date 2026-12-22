@@ -29,13 +29,15 @@ export interface Save {
   bank: number;
   uid: number;
   tut: number;
+  ups: Partial<Record<C.UpId, number>>;
   settings: { music: number; sfx: number; hints: boolean };
   savedAt: number;
 }
 export const SAVE_V = 1;
 
 export type Ev =
-  | { t: 'change' } | { t: 'discover'; id: ItemId } | { t: 'level'; n: number; unlock?: Cat } | { t: 'gain'; res: Res; n: number; cell?: number };
+  | { t: 'change' } | { t: 'discover'; id: ItemId } | { t: 'level'; n: number; unlock?: Cat } | { t: 'gain'; res: Res; n: number; cell?: number }
+  | { t: 'lucky'; cell: number; id: ItemId };
 
 const cells = C.BOARD * C.BOARD;
 const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
@@ -54,7 +56,7 @@ export function newSave(now: number): Save {
     placed: [{ uid: 1, id: 'o2', x: 760, y: 1560 }], tray: [], regions: ['polana'], questsDone: [], orders: [],
     stats: { merges: 0, orders: 0, genUps: 0, decor: 0, placed: 0, earned: 0, taps: 0 },
     daily: { day: dayKey(now), merge: 0, order: 0, tap: 0, got: [], chest: false },
-    incomeT: now, bank: 0, uid: 2, tut: 0, settings: { music: 0.5, sfx: 0.8, hints: true }, savedAt: now,
+    incomeT: now, bank: 0, uid: 2, tut: 0, ups: {}, settings: { music: 0.5, sfx: 0.8, hints: true }, savedAt: now,
   };
 }
 
@@ -65,7 +67,7 @@ export function loadSave(raw: unknown, now: number): Save | null {
   if (!s || typeof s !== 'object' || !Array.isArray(s.board) || s.board.length !== cells || !(s.v >= 1) || s.v > SAVE_V) return null;
   while (s.v < SAVE_V) { MIGRATE[s.v]?.(s); s.v++; }
   const base = newSave(now);
-  const out = { ...base, ...s, res: { ...base.res, ...s.res }, stats: { ...base.stats, ...s.stats }, settings: { ...base.settings, ...s.settings }, gens: { ...base.gens, ...s.gens } };
+  const out = { ...base, ...s, res: { ...base.res, ...s.res }, stats: { ...base.stats, ...s.stats }, settings: { ...base.settings, ...s.settings }, ups: { ...s.ups }, gens: { ...base.gens, ...s.gens } };
   // Nieznane obiekty (np. z nowszej wersji) nie mogą wywrócić gry.
   const ok = (id: ItemId | null) => id !== null && !!C.ITEMS[id];
   out.board = out.board.map((i) => (ok(i) ? i : null));
@@ -92,14 +94,40 @@ export class Game {
   private emit(e: Ev) { for (const f of this.subs) f(e); }
   private changed() { this.emit({ t: 'change' }); }
 
+  // ---------- premie ----------
+  up(id: C.UpId) { return this.s.ups[id] ?? 0; }
+  private per(id: C.UpId) { return this.up(id) * C.UPS.find((u) => u.id === id)!.per; }
+  bonus(k: C.BonusKey) { return C.REGIONS.reduce((n, r) => n + (r.bonus?.k === k && this.s.regions.includes(r.id) ? r.bonus.v : 0), 0); }
+  cap(c: Cat) { return C.GEN[this.s.gens[c].lvl - 1].cap + this.per('store'); }
+  capH() { return C.INCOME_CAP_H + this.per('vault'); }
+  orderGold(o: Order) { return Math.round(o.gold * (1 + this.bonus('order') + this.per('market'))); }
+  people() { return 2 + this.s.placed.reduce((n, p) => n + (p.id[0] === 'o' ? C.PEOPLE[C.lvlOf(p.id)] : p.id[0] === 'g' ? 1 : 0), 0); }
+  buyUp(id: C.UpId) {
+    const u = C.UPS.find((x) => x.id === id)!, n = this.up(id), c = C.upCost(u, n);
+    if (n >= u.max || !this.can(c)) return false;
+    this.bankIncome(); // stary dochód liczy się po starej stawce
+    this.pay(c); this.s.ups[id] = n + 1;
+    if (id === 'store') for (const k of C.CAT_ORDER) this.s.gens[k].n = Math.min(this.cap(k), this.s.gens[k].n + u.per);
+    this.addXp(12 * (n + 1)); this.changed();
+    return true;
+  }
+  wandCost(cell: number) { const id = this.s.board[cell]; return id && C.nextOf(id) ? C.WAND[C.lvlOf(id)] : null; }
+  wand(cell: number) {
+    const c = this.wandCost(cell);
+    if (c === null || !this.pay({ crystal: c })) return null;
+    const id = C.nextOf(this.s.board[cell]!)!;
+    this.s.board[cell] = id; this.create(id); this.changed();
+    return id;
+  }
+
   // ---------- czas ----------
   tick() {
     const now = this.now();
     for (const c of C.CAT_ORDER) {
       const g = this.s.gens[c], d = C.GEN[g.lvl - 1];
-      if (g.t > now || g.n >= d.cap) { g.t = now; continue; } // cofnięty zegar nie blokuje generatora
+      if (g.t > now || g.n >= this.cap(c)) { g.t = now; continue; } // cofnięty zegar nie blokuje generatora
       const k = Math.floor((now - g.t) / (d.regen * 1000));
-      if (k > 0) { g.n = Math.min(d.cap, g.n + k); g.t += k * d.regen * 1000; }
+      if (k > 0) { g.n = Math.min(this.cap(c), g.n + k); g.t += k * d.regen * 1000; }
     }
     if (this.s.incomeT > now) this.s.incomeT = now;
     const day = dayKey(now);
@@ -138,12 +166,16 @@ export class Game {
       b[from] = null; b[third] = null; b[to] = made;
       this.s.stats.merges++; this.s.daily.merge++;
       const l = C.lvlOf(made), cat = C.catOf(made) as Cat, res = C.CATS[cat].res;
-      this.gain(res, res === 'gold' ? C.MERGE_GOLD[l] : C.MERGE_MAT[l], to);
-      if (res !== 'gold') this.gain('gold', Math.ceil(C.MERGE_GOLD[l] / 3), to);
+      const craft = 1 + this.per('craft'), gold = craft + this.bonus('mergeGold');
+      if (res === 'gold') this.gain(res, Math.round(C.MERGE_GOLD[l] * gold), to);
+      else { this.gain(res, Math.round(C.MERGE_MAT[l] * (craft + this.bonus(res as 'wood'))), to); this.gain('gold', Math.ceil((C.MERGE_GOLD[l] / 3) * gold), to); }
       if (l >= 6) this.gain('crystal', l - 5, to);
       const g = this.s.gens[cat];
-      g.n = Math.min(C.GEN[g.lvl - 1].cap, g.n + 1); // łączenie dokłada ładunek, więc zabawa się nie urywa
+      g.n = Math.min(this.cap(cat), g.n + 1); // łączenie dokłada ładunek, więc zabawa się nie urywa
       this.create(made);
+      if (this.up('fair') && this.rnd() < this.per('fair')) {
+        const f = this.free(); if (f.length) { const cell = f[Math.floor(this.rnd() * f.length)]; b[cell] = made; this.s.made[made]++; this.emit({ t: 'lucky', cell, id: made }); }
+      }
       if (this.s.tut === 0) this.s.tut = 1;
       this.changed();
       return { k: 'merge', from, to, third, made };
@@ -173,7 +205,7 @@ export class Game {
     if (!free.length) return { ok: false, why: 'full' };
     if (g.n <= 0) return { ok: false, why: 'empty' };
     this.undoState = null;
-    if (g.n >= C.GEN[g.lvl - 1].cap) g.t = this.now();
+    if (g.n >= this.cap(c)) g.t = this.now();
     g.n--;
     let r = this.rnd() * 100, l = 1;
     for (const p of C.GEN[g.lvl - 1].drop) { if (r < p) break; r -= p; l++; }
@@ -246,7 +278,7 @@ export class Game {
     while (this.s.xp >= C.xpFor(this.s.lvl)) {
       this.s.xp -= C.xpFor(this.s.lvl); this.s.lvl++;
       this.gain('gold', 20 * this.s.lvl);
-      for (const c of C.CAT_ORDER) this.s.gens[c].n = C.GEN[this.s.gens[c].lvl - 1].cap;
+      for (const c of C.CAT_ORDER) this.s.gens[c].n = this.cap(c);
       this.emit({ t: 'level', n: this.s.lvl, unlock: C.CAT_ORDER.find((c) => C.CATS[c].unlock === this.s.lvl) });
     }
   }
@@ -256,7 +288,7 @@ export class Game {
     const cost = this.genCost(c);
     if (!cost || this.s.lvl < C.CATS[c].unlock || !this.pay(cost)) return false;
     const g = this.s.gens[c];
-    g.lvl++; g.n = C.GEN[g.lvl - 1].cap; this.s.stats.genUps++;
+    g.lvl++; g.n = this.cap(c); this.s.stats.genUps++;
     this.addXp(15 * g.lvl); this.changed();
     return true;
   }
@@ -298,7 +330,7 @@ export class Game {
     this.undoState = null;
     for (const k of c) this.s.board[k] = null;
     this.s.stats.orders++; this.s.daily.order++;
-    this.gain('gold', o.gold);
+    this.gain('gold', this.orderGold(o));
     this.s.orders[i] = this.makeOrder();
     this.addXp(o.xp); this.changed();
     return c;
@@ -344,7 +376,7 @@ export class Game {
     const d = this.s.daily;
     if (d.chest || d.got.length < C.DAILY.length) return false;
     this.undoState = null;
-    d.chest = true; this.gain('gold', this.dailyGold() * 3); this.gain('wood', 10 + this.s.lvl * 4); this.gain('stone', this.s.lvl >= 3 ? 5 + this.s.lvl * 3 : 0);
+    d.chest = true; this.gain('gold', this.dailyGold() * 3); this.gain('crystal', 1); this.gain('wood', 10 + this.s.lvl * 4); this.gain('stone', this.s.lvl >= 3 ? 5 + this.s.lvl * 3 : 0);
     this.changed();
     return true;
   }
@@ -391,15 +423,17 @@ export class Game {
   }
   trayToBoard(i: number) {
     const id = this.s.tray[i], f = this.free();
-    if (!id || C.catOf(id) === 'd' || !f.length) return false;
+    if (!id || C.catOf(id) === 'd' || !f.length) return -1;
     this.undoState = null;
-    this.s.tray.splice(i, 1); this.s.board[f[Math.floor(f.length / 2)]] = id; this.changed();
-    return true;
+    const cell = f[Math.floor(f.length / 2)];
+    this.s.tray.splice(i, 1); this.s.board[cell] = id; this.changed();
+    return cell;
   }
   canUnlock(r: C.RegionDef) { return !this.s.regions.includes(r.id) && this.s.lvl >= r.lvl && this.can(r.cost); }
   unlock(id: string) {
     const r = C.REGIONS.find((x) => x.id === id);
-    if (!r || !this.canUnlock(r) || !this.pay(r.cost)) return false;
+    if (!r || !this.canUnlock(r)) return false;
+    this.bankIncome(); this.pay(r.cost);
     this.s.regions.push(id); this.addXp(r.xp); this.changed();
     return true;
   }
@@ -409,13 +443,16 @@ export class Game {
     this.s.tray.push(id); this.s.stats.decor++; this.discover(id); this.changed();
     return true;
   }
-  incomeH() { return this.s.placed.reduce((n, p) => n + (C.catOf(p.id) === 'd' ? C.DECOR_INCOME_H : C.INCOME_H[C.lvlOf(p.id)]), 0); }
+  incomeH() {
+    const d = C.DECOR_INCOME_H * (1 + this.bonus('decor'));
+    return Math.round(this.s.placed.reduce((n, p) => n + (C.catOf(p.id) === 'd' ? d : C.INCOME_H[C.lvlOf(p.id)]), 0) * (1 + this.bonus('income') + this.per('roads')));
+  }
   /** Przed zmianą układu odkładamy dotychczasowy dochód, żeby nowy budynek nie liczył się wstecz. */
   private bankIncome() { this.s.bank = this.incomeExact(); this.s.incomeT = this.now(); }
   private incomeExact() {
     const bank = this.s.bank;
-    const h = Math.min(C.INCOME_CAP_H, (this.now() - this.s.incomeT) / 3600_000);
-    return Math.min(bank + this.incomeH() * h, Math.max(bank, this.incomeH() * C.INCOME_CAP_H));
+    const h = Math.min(this.capH(), (this.now() - this.s.incomeT) / 3600_000);
+    return Math.min(bank + this.incomeH() * h, Math.max(bank, this.incomeH() * this.capH()));
   }
   income() { return Math.floor(this.incomeExact()); }
   collect() {

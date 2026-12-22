@@ -177,6 +177,11 @@ export class BoardScene extends Phaser.Scene {
     this.tweens.add({ targets: sp, scale: sc, duration: 300, ease: 'Back.out', onComplete: () => sp.setDepth(10 + cell) });
     this.tweens.add({ targets: o, t: 1, duration: 260, ease: 'Quad.out', onUpdate: () => { if (sp.active && sp !== this.drag?.sp) sp.setPosition(sx + (p.x - sx) * o.t, sy + (p.y - sy) * o.t - Math.sin(o.t * Math.PI) * this.s * 0.7); } });
   }
+  /** Błysk w miejscu, gdzie obiekt pojawił się dzięki magii lub szczęściu. */
+  magic(cell: number) {
+    const p = this.pos(cell), f = this.add.image(p.x, p.y, 'glow').setDepth(480).setScale(this.s / 128).setBlendMode('ADD').setTint(0x9df3ff);
+    this.tweens.add({ targets: f, scale: (this.s * 2.6) / 128, alpha: 0, duration: 520, ease: 'Quad.out', onComplete: () => f.destroy() }); this.burst(p, 22); this.drop(cell); sfx('merge', 5);
+  }
   drop(cell: number) { const sp = this.spr.get(cell); if (!sp) return; const s = sp.scale; sp.setScale(s * 0.4); this.tweens.add({ targets: sp, scale: s, duration: 260, ease: 'Back.out' }); }
   /** Zamówienie: obiekty odlatują do karty na górze. */
   fly(list: { cell: number; id: string }[], x: number, y: number) {
