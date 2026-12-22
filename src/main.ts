@@ -8,7 +8,7 @@ import { UI } from './ui/ui';
 import { BoardScene } from './scenes/board';
 import { KingdomScene } from './scenes/kingdom';
 import type { Host } from './host';
-import { person } from './scenes/life';
+import { person } from './person';
 
 const app = document.getElementById('app')!, boot = document.getElementById('boot')!;
 const progress = (v: number) => { boot.querySelector<HTMLElement>('.bar i')!.style.transform = `scaleX(${Math.max(0.05, v)})`; };

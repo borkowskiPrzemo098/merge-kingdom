@@ -1,3 +1,4 @@
+// ARCHIWUM: test klasycznej wersji 0.2 (klasyczna.html), nie jest częścią npm run test:e2e.
 // Test na zbudowanej grze: prawdziwe przeciąganie, zapis, królestwo, małe ekrany. Uruchom: npm run build && npm run test:e2e
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';

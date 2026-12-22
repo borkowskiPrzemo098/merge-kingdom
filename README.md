@@ -1,17 +1,15 @@
 # Merge Kingdom
 
-Mobilna gra typu merge 3 z budową królestwa. Phaser 3, TypeScript, Vite, IndexedDB, Web Audio, PWA.
+Mobilna gra przeglądarkowa: stawiasz i łączysz obiekty przez dwanaście pór roku, wybierasz karty zmieniające zasady i odbudowujesz królestwo. TypeScript, Vite, Web Audio, PWA.
 
 - `npm run dev`: gra na http://localhost:5396
-- `npm test`: zasady, zapis i bot sprawdzający balans
-- `npm run build && npm run test:e2e`: test w prawdziwej przeglądarce (Edge), zrzuty w `e2e/zrzuty`
-- `npm run art`: ponowne cięcie grafik z `zrodla/` do `public/art`
-- `npm run deploy`: publikacja na gałęzi gh-pages (wymaga ustawionego `origin`)
+- `npm test`: zasady i boty
+- `npm run build && npm run test:e2e`: testy w przeglądarce (Edge), zrzuty w `e2e/zrzuty`
+- `node tests/balans.mts 30 n mira 3`: 30 partii bota, strategia (n, o, g, a, mix, byle, los), władca, korona
+- `npm run deploy`: testy i publikacja na gałęzi gh-pages; `node e2e/offline.mjs <adres>` sprawdza wersję online
 
-Gdzie co jest: treść i cały balans w `src/config/content.ts`, zasady bez grafiki w `src/sim/game.ts`, plansza i mapa w `src/scenes/`, interfejs HTML w `src/ui/ui.ts`.
-Dodanie `?test` do adresu udostępnia stan gry w konsoli jako `__mk`.
+Gdzie co jest (`src/run/`): zasady, karty, władcy, korony i balans w `rules.ts`, mapa i miejsca do odbudowy w `kingdom.ts`, postęp między partiami w `meta.ts`, ekran w `main.ts` i `run.css`.
+Adres z `?wszystko` ma osobny zapis z odblokowanymi władcami i kartami, a `?test` udostępnia stan w konsoli jako `__run`.
 
-## Wersja 0.2
-- Premie terenów, stałe ulepszenia (`UPS`) i różdżka: `src/config/content.ts`; reguły w `src/sim/game.ts`.
-- Mieszkańcy, dym i skrzydła wiatraka: `src/scenes/life.ts`. Rozcięcie wiatraka: `scripts/wiatrak.py` (część `npm run art`).
-- Kopia zapisu i podpowiedzi: `src/ui/ui.ts`. Test: `node e2e/v02.mjs [full|tips|hud]`.
+## Klasyczna wersja 0.2
+Spokojna gra bez przegranej w Phaserze: `klasyczna.html`, `src/main.ts`, `src/sim`, `src/scenes`, `src/ui`. Działa przez `npm run dev`, nie jest publikowana.

@@ -1,3 +1,4 @@
+// ARCHIWUM: test klasycznej wersji 0.2 (klasyczna.html), nie jest częścią npm run test:e2e.
 // Funkcje wersji 0.2 w przeglądarce: stary zapis, powitanie, ulepszenia, różdżka, powrót na planszę, kopia zapisu, mieszkańcy.
 import { chromium } from '@playwright/test'; import { preview } from 'vite'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const OUT = 'e2e/zrzuty'; mkdirSync(OUT, { recursive: true });

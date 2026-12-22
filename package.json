@@ -1,15 +1,15 @@
 {
   "name": "merge-kingdom",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Merge Kingdom: cozy merge-3 kingdom builder (mobile PWA)",
+  "description": "Merge Kingdom: merge roguelite with kingdom rebuilding (mobile PWA)",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node e2e/smoke.mjs && node e2e/v02.mjs && node e2e/offline.mjs",
+    "test:e2e": "node e2e/partia.mjs && node e2e/krolestwo.mjs && node e2e/offline.mjs",
     "art": "python scripts/tnij_grafike.py && python scripts/wiatrak.py",
     "deploy": "node scripts/deploy.mjs"
   },
