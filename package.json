@@ -1,0 +1,26 @@
+{
+  "name": "merge-kingdom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Merge Kingdom: cozy merge-3 kingdom builder (mobile PWA)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node e2e/smoke.mjs && node e2e/offline.mjs",
+    "art": "python scripts/tnij_grafike.py",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/baloo-2": "^5.3.1",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "typescript": "~6.0.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
